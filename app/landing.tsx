@@ -3,7 +3,7 @@
 // useState not currently used but kept for future interactivity
 import Link from "next/link";
 
-// Import shared components
+// Import shared components here
 import { HeaderProvider } from "@/components/shared/header/HeaderContext";
 // import HeaderBrandKit from "@/components/shared/header/BrandKit/BrandKit"; // Not used in current implementation
 import HeaderWrapper from "@/components/shared/header/Wrapper/Wrapper";
