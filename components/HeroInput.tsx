@@ -123,6 +123,7 @@ export default function HeroInput({
               height: 'auto',
               overflow: 'hidden'
             }}
+            suppressHydrationWarning
             onInput={(e) => {
               const target = e.target as HTMLTextAreaElement;
               target.style.height = 'auto';

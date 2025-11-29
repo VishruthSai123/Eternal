@@ -30,46 +30,43 @@ export async function POST(request: NextRequest) {
     console.log('[scrape-url-enhanced] Scraping with Firecrawl:', url);
     
     const FIRECRAWL_API_KEY = process.env.FIRECRAWL_API_KEY;
+    console.log('[scrape-url-enhanced] API Key available:', !!FIRECRAWL_API_KEY);
+    
     if (!FIRECRAWL_API_KEY) {
       throw new Error('FIRECRAWL_API_KEY environment variable is not set');
     }
     
     // Make request to Firecrawl API with maxAge for 500% faster scraping
+    const requestBody = {
+      url,
+      formats: ['markdown', 'screenshot'],
+      waitFor: 3000,
+      timeout: 30000
+    };
+    
+    console.log('[scrape-url-enhanced] Request body:', JSON.stringify(requestBody, null, 2));
+    
     const firecrawlResponse = await fetch('https://api.firecrawl.dev/v1/scrape', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${FIRECRAWL_API_KEY}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        url,
-        formats: ['markdown', 'html', 'screenshot'],
-        waitFor: 3000,
-        timeout: 30000,
-        blockAds: true,
-        maxAge: 3600000, // Use cached data if less than 1 hour old (500% faster!)
-        actions: [
-          {
-            type: 'wait',
-            milliseconds: 2000
-          },
-          {
-            type: 'screenshot',
-            fullPage: false // Just visible viewport for performance
-          }
-        ]
-      })
+      body: JSON.stringify(requestBody)
     });
     
     if (!firecrawlResponse.ok) {
       const error = await firecrawlResponse.text();
-      throw new Error(`Firecrawl API error: ${error}`);
+      console.error('[scrape-url-enhanced] Firecrawl API error:', firecrawlResponse.status, error);
+      throw new Error(`Firecrawl API error (${firecrawlResponse.status}): ${error}`);
     }
     
     const data = await firecrawlResponse.json();
+    console.log('[scrape-url-enhanced] Firecrawl response success:', data.success);
     
     if (!data.success || !data.data) {
-      throw new Error('Failed to scrape content');
+      console.error('[scrape-url-enhanced] Firecrawl returned unsuccessful response:', data);
+      throw new Error(data.error || 'Failed to scrape content');
     }
     
     const { markdown, metadata, screenshot, actions } = data.data;

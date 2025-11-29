@@ -50,32 +50,22 @@ export const appConfig = {
   
   // AI Model Configuration
   ai: {
-    // Default AI model
-    defaultModel: 'google/gemini-3-pro-preview',
+    // Default AI model - using stable Gemini 2.5 Flash
+    defaultModel: 'gemini-2.5-flash',
     
-    // Available models
+    // Available models - ONLY Gemini
     availableModels: [
-      'openai/gpt-5',
-      'moonshotai/kimi-k2-instruct-0905',
-      'anthropic/claude-sonnet-4-20250514',
-      'google/gemini-3-pro-preview'
+      'gemini-2.5-flash'
     ],
     
     // Model display names
     modelDisplayNames: {
-      'openai/gpt-5': 'GPT-5',
-      'moonshotai/kimi-k2-instruct-0905': 'Kimi K2 (Groq)',
-      'anthropic/claude-sonnet-4-20250514': 'Sonnet 4',
-      'google/gemini-3-pro-preview': 'Gemini 3 Pro (Preview)'
+      'gemini-2.5-flash': 'Gemini 2.5 Flash'
     } as Record<string, string>,
     
-    // Model API configuration
-    modelApiConfig: {
-      'moonshotai/kimi-k2-instruct-0905': {
-        provider: 'groq',
-        model: 'moonshotai/kimi-k2-instruct-0905'
-      }
-    },
+    // Model API configuration (empty for Gemini-only setup)
+    modelApiConfig: {},
+    
     
     // Temperature settings for non-reasoning models
     defaultTemperature: 0.7,

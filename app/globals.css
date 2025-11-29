@@ -1,1 +1,10 @@
 @import "../styles/main.css";
+
+/* Fix hydration warnings from browser extensions (password managers, etc) */
+/* These extensions add attributes like fdprocessedid which cause hydration mismatches */
+input[fdprocessedid],
+button[fdprocessedid],
+select[fdprocessedid],
+textarea[fdprocessedid] {
+  /* Attributes are handled by suppressHydrationWarning in layout.tsx */
+}

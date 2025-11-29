@@ -98,6 +98,9 @@ function AISandboxPage() {
   const [urlScreenshot, setUrlScreenshot] = useState<string | null>(null);
   const [isScreenshotLoaded, setIsScreenshotLoaded] = useState(false);
   const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false);
+  
+  // Use ref to track initialization to avoid hydration issues
+  const sandboxInitializedRef = useRef(false);
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [isPreparingDesign, setIsPreparingDesign] = useState(false);
   const [targetUrl, setTargetUrl] = useState<string>('');
@@ -163,11 +166,18 @@ function AISandboxPage() {
   // Clear old conversation data on component mount and create/restore sandbox
   useEffect(() => {
     let isMounted = true;
-    let sandboxCreated = false; // Track if sandbox was created in this effect
 
     const initializePage = async () => {
-      // Prevent double execution in React StrictMode
-      if (sandboxCreated) return;
+      // Prevent double execution in React StrictMode using ref
+      if (sandboxInitializedRef.current) {
+        console.log('[home] Sandbox already initialized, skipping...');
+        return;
+      }
+
+      // Mark as initialized immediately to prevent race conditions
+      sandboxInitializedRef.current = true;
+      
+      console.log('[home] Initializing page...');
       
       // First check URL parameters (from home page navigation)
       const urlParam = searchParams.get('url');
@@ -267,17 +277,9 @@ function AISandboxPage() {
       
       setLoading(true);
       try {
-        if (sandboxIdParam) {
-          console.log('[home] Attempting to restore sandbox:', sandboxIdParam);
-          // For now, just create a new sandbox - you could enhance this to actually restore
-          // the specific sandbox if your backend supports it
-          sandboxCreated = true;
-          await createSandbox(true);
-        } else {
-          console.log('[home] No sandbox in URL, creating new sandbox automatically...');
-          sandboxCreated = true;
-          await createSandbox(true);
-        }
+        // Always create a new sandbox on page load
+        console.log('[home] Creating new sandbox...');
+        await createSandbox(true);
         
         // If we have a URL from the home page, mark for automatic start
         if (storedUrl && isMounted) {
@@ -301,6 +303,7 @@ function AISandboxPage() {
 
     return () => {
       isMounted = false;
+      // Ref persists across Fast Refresh automatically
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run only on mount
@@ -2768,12 +2771,16 @@ Tip: I automatically detect and install npm packages from your code imports (lik
           });
           
           if (!scrapeResponse.ok) {
-            throw new Error('Failed to scrape website');
+            const errorText = await scrapeResponse.text();
+            console.error('[clone] Scrape API error:', scrapeResponse.status, errorText);
+            throw new Error(`Failed to scrape website: ${scrapeResponse.status} - ${errorText}`);
           }
           
           scrapeData = await scrapeResponse.json() as ScrapeData;
+          console.log('[clone] Scrape response:', scrapeData);
           
           if (!scrapeData.success) {
+            console.error('[clone] Scrape failed:', scrapeData.error);
             throw new Error(scrapeData.error || 'Failed to scrape website');
           }
         }
@@ -3029,7 +3036,9 @@ Focus on the key sections and content, making it clean and modern.`;
         });
         
         if (!aiResponse.ok || !aiResponse.body) {
-          throw new Error('Failed to generate code');
+          const errorText = await aiResponse.text();
+          console.error('[clone] AI API error:', aiResponse.status, errorText);
+          throw new Error(`Failed to generate code: ${aiResponse.status} - ${errorText}`);
         }
         
         const reader = aiResponse.body.getReader();
@@ -3048,9 +3057,13 @@ Focus on the key sections and content, making it clean and modern.`;
             if (line.startsWith('data: ')) {
               try {
                 const data = JSON.parse(line.slice(6));
+                console.log('[clone] SSE event:', data.type);
                 
                 if (data.type === 'status') {
                   setGenerationProgress(prev => ({ ...prev, status: data.message }));
+                } else if (data.type === 'error') {
+                  console.error('[clone] AI API returned error:', data.message);
+                  throw new Error(data.message || 'AI generation failed');
                 } else if (data.type === 'thinking') {
                   setGenerationProgress(prev => ({ 
                     ...prev, 
@@ -3173,6 +3186,7 @@ Focus on the key sections and content, making it clean and modern.`;
                     return updatedState;
                   });
                 } else if (data.type === 'complete') {
+                  console.log('[clone] Complete event received. Code length:', data.generatedCode?.length || 0);
                   generatedCode = data.generatedCode;
                   explanation = data.explanation;
                   
@@ -3188,6 +3202,8 @@ Focus on the key sections and content, making it clean and modern.`;
             }
           }
         }
+        
+        console.log('[clone] Stream complete. Final generatedCode length:', generatedCode.length);
         
         setGenerationProgress(prev => ({
           ...prev,
@@ -3230,7 +3246,9 @@ Focus on the key sections and content, making it clean and modern.`;
             }]
           }));
         } else {
-          throw new Error('Failed to generate recreation');
+          console.error('[clone] No code generated. Stream completed but generatedCode is empty.');
+          console.error('[clone] Generation progress:', generationProgress);
+          throw new Error('Failed to generate recreation - AI returned empty response');
         }
         
         setUrlInput('');

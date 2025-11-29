@@ -36,7 +36,7 @@ const anthropic = createAnthropic({
 
 const googleGenerativeAI = createGoogleGenerativeAI({
   apiKey: process.env.AI_GATEWAY_API_KEY ?? process.env.GEMINI_API_KEY,
-  baseURL: isUsingAIGateway ? aiGatewayBaseURL : undefined,
+  baseURL: isUsingAIGateway ? aiGatewayBaseURL : 'https://generativelanguage.googleapis.com/v1beta',
 });
 
 const openai = createOpenAI({
@@ -1214,9 +1214,9 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
         
         // Determine which provider to use based on model
         const isAnthropic = model.startsWith('anthropic/');
-        const isGoogle = model.startsWith('google/');
         const isOpenAI = model.startsWith('openai/');
         const isKimiGroq = model === 'moonshotai/kimi-k2-instruct-0905';
+        const isGoogle = model.startsWith('gemini-');
         const modelProvider = isAnthropic ? anthropic : 
                               (isOpenAI ? openai : 
                               (isGoogle ? googleGenerativeAI : 
@@ -1232,8 +1232,8 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
           // Kimi on Groq - use full model string
           actualModel = 'moonshotai/kimi-k2-instruct-0905';
         } else if (isGoogle) {
-          // Google uses specific model names - convert our naming to theirs  
-          actualModel = model.replace('google/', '');
+          // Google Generative AI SDK - pass model name as-is
+          actualModel = model;
         } else {
           actualModel = model;
         }
@@ -1241,6 +1241,8 @@ MORPH FAST APPLY MODE (EDIT-ONLY):
         console.log(`[generate-ai-code-stream] Using provider: ${isAnthropic ? 'Anthropic' : isGoogle ? 'Google' : isOpenAI ? 'OpenAI' : 'Groq'}, model: ${actualModel}`);
         console.log(`[generate-ai-code-stream] AI Gateway enabled: ${isUsingAIGateway}`);
         console.log(`[generate-ai-code-stream] Model string: ${model}`);
+        console.log(`[generate-ai-code-stream] Base URL: ${isGoogle ? 'https://generativelanguage.googleapis.com/v1beta' : 'default'}`);
+        console.log(`[generate-ai-code-stream] API Key available: ${isGoogle ? !!process.env.GEMINI_API_KEY : 'N/A'}`);
 
         // Make streaming API call with appropriate provider
         const streamOptions: any = {
@@ -1331,10 +1333,27 @@ It's better to have 3 complete files than 10 incomplete files.`
         
         while (retryCount <= maxRetries) {
           try {
+            console.log('[generate-ai-code-stream] Calling streamText with model:', actualModel);
+            console.log('[generate-ai-code-stream] streamOptions:', {
+              model: streamOptions.model,
+              messagesCount: streamOptions.messages?.length,
+              temperature: streamOptions.temperature,
+              maxTokens: streamOptions.maxTokens
+            });
             result = await streamText(streamOptions);
+            console.log('[generate-ai-code-stream] streamText call successful, result:', {
+              hasTextStream: !!result?.textStream,
+              resultKeys: Object.keys(result || {})
+            });
             break; // Success, exit retry loop
           } catch (streamError: any) {
             console.error(`[generate-ai-code-stream] Error calling streamText (attempt ${retryCount + 1}/${maxRetries + 1}):`, streamError);
+            console.error(`[generate-ai-code-stream] Error details:`, {
+              message: streamError.message,
+              name: streamError.name,
+              cause: streamError.cause,
+              stack: streamError.stack?.split('\n').slice(0, 3).join('\n')
+            });
             
             // Check if this is a Groq service unavailable error
             const isGroqServiceError = isKimiGroq && streamError.message?.includes('Service unavailable');
@@ -1394,7 +1413,10 @@ It's better to have 3 complete files than 10 incomplete files.`
         let tagBuffer = '';
         
         // Stream the response and parse for packages in real-time
+        console.log('[generate-ai-code-stream] Starting to read text stream...');
+        let chunkCount = 0;
         for await (const textPart of result?.textStream || []) {
+          chunkCount++;
           const text = textPart || '';
           generatedCode += text;
           currentFile += text;
@@ -1809,6 +1831,11 @@ Provide the complete file content without any truncation. Include all necessary 
           }
         }
         
+        console.log('[generate-ai-code-stream] Stream complete!');
+        console.log('[generate-ai-code-stream] Total chunks received:', chunkCount);
+        console.log('[generate-ai-code-stream] Generated code length:', generatedCode.length);
+        console.log('[generate-ai-code-stream] Files parsed:', files.length);
+        
         // Send completion with packages info
         await sendProgress({ 
           type: 'complete', 
@@ -1820,6 +1847,8 @@ Provide the complete file content without any truncation. Include all necessary 
           packagesToInstall: packagesToInstall.length > 0 ? packagesToInstall : undefined,
           warnings: truncationWarnings.length > 0 ? truncationWarnings : undefined
         });
+        
+        console.log('[generate-ai-code-stream] Sent completion event');
         
         // Track edit in conversation history
         if (isEdit && editContext && global.conversationState) {

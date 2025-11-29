@@ -455,6 +455,7 @@ export default function HomePage() {
                                 height: '20px',
                                 boxShadow: 'rgba(0, 0, 0, 0.02) 0px 6px 12px 0px inset, rgba(0, 0, 0, 0.02) 0px 0.75px 0.75px 0px inset, rgba(0, 0, 0, 0.04) 0px 0.25px 0.25px 0px inset'
                               }}
+                              suppressHydrationWarning
                             >
                               <div
                                 className={`overlay transition-opacity ${extendBrandStyles ? 'opacity-100' : 'opacity-0'}`}
@@ -530,6 +531,7 @@ export default function HomePage() {
                           value={selectedModel}
                           onChange={(e) => setSelectedModel(e.target.value)}
                           className={`px-3 py-2.5 text-xs font-medium text-gray-700 bg-white rounded border border-gray-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 ${extendBrandStyles ? 'flex-1' : ''}`}
+                          suppressHydrationWarning
                         >
                           {models.map((model) => (
                             <option key={model.id} value={model.id}>
@@ -545,6 +547,7 @@ export default function HomePage() {
                             className="flex-1 px-3 py-2.5 text-xs font-medium text-gray-700 bg-gray-50 rounded border border-gray-200 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 placeholder:text-gray-400"
                             placeholder="Additional instructions (optional)"
                             onChange={(e) => sessionStorage.setItem('additionalInstructions', e.target.value)}
+                            suppressHydrationWarning
                           />
                         )}
                       </div>
